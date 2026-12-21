@@ -80,14 +80,17 @@ check("7.3 Track B block", /Track B/.test(body));
 await page.screenshot({ path: shot("3-worklist"), fullPage: true });
 
 // 4. Open the top Tier 1 case — arithmetic panel
-const firstCase = await page.$eval('a[href^="/cases/"]:not([href="/cases/new"])', (a) => a.getAttribute("href"));
-await go(firstCase);
+const firstCase = await page.$eval('a[href^="/cases/"]:not([href="/cases/new"])', (a) => ({ href: a.getAttribute("href"), text: a.innerText }));
+// The case may already have moved on, so expect the button for the stage its row shows.
+const NEXT_STEP = { identified: "Mark as filed", delivered: "Mark as filed", filed: "Record hearing", heard: "Record bail granted", "bail granted": "Confirm released" };
+const stage = firstCase.text.match(/· (identified|delivered|filed|heard|bail granted)\b/i)?.[1].toLowerCase();
+await go(firstCase.href);
 body = await text();
 check("7.4 arithmetic panel", /Governing section/.test(body) && /Applicable threshold/.test(body) && /TIER 1 ELIGIBLE/.test(body));
 check("7.4 grounding sentences", /The accused was arrested on/.test(body));
 check("7.4 AI vs rules labelled", /AI read/i.test(body) && /Fixed rule/i.test(body));
 check("7.4 e-Prisons custody panel", /e-Prisons adapter/i.test(body));
-check("7.4 draft with no submit-to-court", /no .submit to court. action/i.test(body) && /Mark as filed/i.test(body));
+check("7.4 draft with no submit-to-court", /no .submit to court. action/i.test(body) && stage !== undefined && body.toLowerCase().includes(NEXT_STEP[stage].toLowerCase()), `stage: ${stage}`);
 check("7.4 status timeline with sources", /Status timeline/i.test(body) && /System/.test(body));
 await page.screenshot({ path: shot("4-tier1-case"), fullPage: true });
 
