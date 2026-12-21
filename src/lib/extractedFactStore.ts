@@ -1,4 +1,5 @@
-import { db } from "@/lib/db";
+import type { PrismaClient } from "@prisma/client";
+import { db as defaultDb } from "@/lib/db";
 import { encryptField, decryptField } from "@/lib/crypto";
 
 /**
@@ -18,7 +19,7 @@ export interface FactToStore {
   reviewedById?: string;
 }
 
-export async function storeExtractedFacts(facts: FactToStore[]): Promise<void> {
+export async function storeExtractedFacts(facts: FactToStore[], db: PrismaClient = defaultDb): Promise<void> {
   if (facts.length === 0) return;
   await db.extractedFact.createMany({
     data: facts.map((f) => ({
@@ -34,11 +35,11 @@ export async function storeExtractedFacts(facts: FactToStore[]): Promise<void> {
 }
 
 export async function getExtractedFacts(caseId: string) {
-  const facts = await db.extractedFact.findMany({ where: { caseId }, orderBy: { extractedAt: "desc" } });
+  const facts = await defaultDb.extractedFact.findMany({ where: { caseId }, orderBy: { extractedAt: "desc" } });
   return facts.map((f) => ({ ...f, value: decryptField(f.value), sourceSentence: decryptField(f.sourceSentence) }));
 }
 
-export async function getLatestExtractedFact(caseId: string, fieldName: string, minConfidence = 0) {
+export async function getLatestExtractedFact(caseId: string, fieldName: string, minConfidence = 0, db: PrismaClient = defaultDb) {
   const fact = await db.extractedFact.findFirst({
     where: { caseId, fieldName, confidence: { gte: minConfidence } },
     orderBy: { extractedAt: "desc" },

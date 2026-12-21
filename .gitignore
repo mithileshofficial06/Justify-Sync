@@ -46,3 +46,6 @@ next-env.d.ts
 
 # screenshots from npm run test:demo-path
 .demo-shots/
+
+# built-in demo database, prepared by the build
+/.demo/

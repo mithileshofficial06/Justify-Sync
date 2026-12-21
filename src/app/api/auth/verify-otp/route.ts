@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import type { User } from "@prisma/client";
+import { db, isUsingDemoDatabase } from "@/lib/db";
 import { isOtpExpired, verifyOtpCode } from "@/lib/auth/otp";
 import { createSession } from "@/lib/auth/session";
 import { logAudit } from "@/lib/audit";
+import { DEMO_OTP, isDemoAccount } from "@/lib/demo";
 
 const verifySchema = z.object({
   userId: z.string().uuid(),
@@ -25,6 +27,13 @@ export async function POST(request: NextRequest) {
   const ipAddress = request.headers.get("x-forwarded-for");
 
   const user = await db.user.findUnique({ where: { id: userId } });
+
+  // Each server instance has its own built-in demo database, so the login step may have stored
+  // its code in another one. There, a demo account's fixed code is enough.
+  if (user && code === DEMO_OTP && isDemoAccount(user.barEnrolmentNo) && (await isUsingDemoDatabase())) {
+    return logIn(user, ipAddress);
+  }
+
   if (!user || !user.otpCodeHash || !user.otpExpiresAt) {
     return NextResponse.json({ error: "No OTP pending for this account." }, { status: 400 });
   }
@@ -45,6 +54,10 @@ export async function POST(request: NextRequest) {
     data: { otpCodeHash: null, otpExpiresAt: null },
   });
 
+  return logIn(user, ipAddress);
+}
+
+async function logIn(user: User, ipAddress: string | null) {
   await createSession({ userId: user.id, role: user.role, districtId: user.districtId });
   await logAudit({ actorUserId: user.id, action: "login_success", entity: "User", entityId: user.id, ipAddress });
 

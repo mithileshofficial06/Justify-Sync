@@ -1,4 +1,5 @@
-import { db } from "@/lib/db";
+import type { PrismaClient } from "@prisma/client";
+import { db as defaultDb } from "@/lib/db";
 import { checkExclusions } from "@/lib/engine/exclusions";
 import { getGoverningSection } from "@/lib/engine/governingSection";
 import { daysInCustody } from "@/lib/engine/custody";
@@ -13,7 +14,7 @@ import { getLatestExtractedFact } from "@/lib/extractedFactStore";
  * persisted. This is the only place the pure engine (lib/engine/) touches
  * the database — the engine itself stays free of any DB or AI dependency.
  */
-export async function computeCase(caseId: string) {
+export async function computeCase(caseId: string, db: PrismaClient = defaultDb) {
   const dbCase = await db.case.findUniqueOrThrow({ where: { id: caseId } });
 
   const sections = await db.knowledgeBaseSection.findMany({
@@ -40,7 +41,7 @@ export async function computeCase(caseId: string) {
   // purpose — it must come from a grounded ExtractedFact (Stage 3), never
   // be silently assumed. Missing/low-confidence stays null -> exclusions
   // routes it to needs_human_review rather than guessing "no priors".
-  const priorConvictionsFact = await getLatestExtractedFact(caseId, "priorConvictions", 0.7);
+  const priorConvictionsFact = await getLatestExtractedFact(caseId, "priorConvictions", 0.7, db);
   const priorConvictions =
     priorConvictionsFact?.value === "true"
       ? true

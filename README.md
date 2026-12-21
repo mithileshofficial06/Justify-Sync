@@ -156,6 +156,8 @@ Open [http://localhost:3000](http://localhost:3000). With `DEMO_MODE="true"` the
 
 The OTP step is never skipped. While `DEMO_MODE` is on, it is auto-filled for these three accounts only, and they cannot be locked out. Every other account gets a random OTP by SMS and the normal lockout. See [docs/SIH_DEMO.md](docs/SIH_DEMO.md) for the click path and acceptance results.
 
+If the configured database is offline while `DEMO_MODE` is on, the server switches to a built-in Postgres (PGlite, in memory) holding the same demo cases, prepared during `npm run build`. Changes made there are not kept. The next server start uses the configured database again as soon as it answers.
+
 ### Loading real court metadata
 
 ```bash
@@ -191,7 +193,7 @@ The loader prints loaded/skipped counts and which sections blocked the most case
 - The eligibility engine (`src/lib/engine/`) has zero dependency on the AI client — an eligibility decision can never be silently influenced by an LLM.
 - `ENCRYPTION_KEY` is load-bearing for reading previously-stored data — treat it like a database credential, never rotate it casually (see `.env.example`).
 - Cron endpoints require a `CRON_SECRET` bearer token, not a user session. They accept GET (what Vercel Cron sends) and POST.
-- `DEMO_MODE` only affects the three seeded demo accounts. Turn it off for any deployment holding real data.
+- `DEMO_MODE` affects the three seeded demo accounts and turns on the built-in demo database described above. Turn it off for any deployment holding real data.
 - Every session JWT is scoped to a `role` and `districtId`; district-scoped queries filter on it server-side, not just in the UI.
 
 ## Project structure
@@ -213,6 +215,7 @@ src/
     jobs/              Daily sweep (recompute, identify, escalate, digest)
     queries/           District-scoped read models for each dashboard
     demo.ts            Demo accounts, gated by DEMO_MODE
+    demoDatabase.ts    Built-in demo database, used when the configured one is offline
     crypto.ts           AES-256-GCM field encryption
     extractedFactStore.ts  Centralized encrypted read/write for extracted facts
     entityResolution.ts     Jaro-Winkler name matching
@@ -222,6 +225,8 @@ src/
 prisma/
   schema.prisma        Data model (applied with prisma db push)
   seedData/            Knowledge base (sections.ts) and demo dataset (sihCases.ts), both tested
+  seeders.ts           Seeding shared by the seed commands and the built-in demo database
+  demoSchema.ts        SQL for the built-in demo database, tested against schema.prisma
   seed.ts, seedDemoAccounts.ts, seedSih.ts, loadCourtData.ts, bootstrapAdmin.ts
 scripts/
   prepareDdlSlice.ts   Streams a district out of the DDL dataset

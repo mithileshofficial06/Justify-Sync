@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, inTransaction } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { logAudit } from "@/lib/audit";
 import { computeCase } from "@/lib/caseCompute";
@@ -62,7 +62,7 @@ export async function PATCH(
     RELEASED: "Release confirmed by counsel",
   };
 
-  const [updatedCase] = await db.$transaction([
+  const [updatedCase] = await inTransaction([
     db.case.update({
       where: { id },
       data: { caseStatus: status, statusUpdatedAt: now, ...outcome },

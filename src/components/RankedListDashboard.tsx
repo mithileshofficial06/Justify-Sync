@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isUsingDemoDatabase } from "@/lib/db";
 import { getRankedList } from "@/lib/queries/rankedList";
 import type { SessionClaims } from "@/lib/auth/jwt";
 import { formatDateDMY, formatDays, fractionLabel } from "@/lib/engine/explain";
@@ -22,6 +23,7 @@ export async function RankedListDashboard({ session }: { session: SessionClaims 
   const tier1 = trackA.filter((c) => c.tier === 1);
   const tier2 = trackA.filter((c) => c.tier === 2);
   const showDistrict = session.role === "STATE_ADMIN";
+  const temporary = await isUsingDemoDatabase();
 
   const provenance = (
     <>
@@ -39,6 +41,7 @@ export async function RankedListDashboard({ session }: { session: SessionClaims 
       <Link href="/data-sources" className="underline hover:text-accent">
         what is real
       </Link>
+      {temporary && <> · demo copy: changes you make here are not kept</>}
     </>
   );
 

@@ -1,4 +1,4 @@
-import { db } from "@/lib/db";
+import { db, inTransaction } from "@/lib/db";
 import { computeCase } from "@/lib/caseCompute";
 import { findStalledCases, type StalledCase } from "@/lib/queries/stalled";
 import type { EscalationTrigger } from "@/lib/engine/escalation";
@@ -88,7 +88,7 @@ export async function runDailySweep({ appUrl, send }: { appUrl: string; send: (t
     select: { id: true },
   });
   for (const { id } of newlyEligible) {
-    await db.$transaction([
+    await inTransaction([
       db.caseStatusEvent.create({ data: { caseId: id, status: "IDENTIFIED", source: "SYSTEM", note: "Daily sweep: custody crossed the §479 threshold", eventTime: today } }),
       db.case.update({ where: { id }, data: { caseStatus: "IDENTIFIED", statusUpdatedAt: today } }),
     ]);

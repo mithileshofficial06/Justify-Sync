@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { db, inTransaction } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
 
 /**
@@ -37,7 +37,7 @@ async function handler(request: NextRequest) {
   });
 
   for (const c of eligibleCases) {
-    await db.$transaction([
+    await inTransaction([
       db.extractedFact.deleteMany({ where: { caseId: c.id } }),
       db.person.update({
         where: { id: c.personId },
