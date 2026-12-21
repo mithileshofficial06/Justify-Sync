@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { db } from "@/lib/db";
+import { db, isDatabaseDown } from "@/lib/db";
+import { sections as seedSections } from "../../../prisma/seedData/sections";
 import { describeTerm } from "@/lib/engine/explain";
 import { Label, H1 } from "@/components/ui";
 
@@ -7,8 +8,14 @@ export const metadata: Metadata = { title: "Knowledge base · JuriSync" };
 
 type Row = Awaited<ReturnType<typeof loadSections>>[number];
 
-function loadSections() {
-  return db.knowledgeBaseSection.findMany({ orderBy: [{ law: "asc" }, { id: "asc" }] });
+/** The table is seeded from a versioned file in the repo, so that file stands in when the database is down. */
+async function loadSections() {
+  try {
+    return await db.knowledgeBaseSection.findMany({ orderBy: [{ law: "asc" }, { id: "asc" }] });
+  } catch (error) {
+    if (!isDatabaseDown(error)) throw error;
+    return [...seedSections].sort((a, b) => a.law.localeCompare(b.law) || a.id.localeCompare(b.id));
+  }
 }
 
 const LAW_ORDER = ["IPC", "BNS", "NDPS Act", "Arms Act", "TN Prohibition Act"];

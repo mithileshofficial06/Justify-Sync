@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, isDatabaseDown } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/password";
 import { generateOtpCode, hashOtpCode, otpExpiryDate, sendOtpSms } from "@/lib/auth/otp";
 import { logAudit } from "@/lib/audit";
@@ -28,7 +28,17 @@ export async function POST(request: NextRequest) {
   const { barEnrolmentNo, password } = parsed.data;
   const ipAddress = request.headers.get("x-forwarded-for");
 
-  const user = await db.user.findUnique({ where: { barEnrolmentNo } });
+  let user;
+  try {
+    user = await db.user.findUnique({ where: { barEnrolmentNo } });
+  } catch (error) {
+    if (!isDatabaseDown(error)) throw error;
+    console.error("[auth] Database unreachable", error);
+    return NextResponse.json(
+      { error: "Sign-in is paused because the demo database is offline. The knowledge base page still works." },
+      { status: 503 }
+    );
+  }
 
   // Same generic response whether the enrolment number doesn't exist or the
   // password is wrong — don't leak which one failed.
